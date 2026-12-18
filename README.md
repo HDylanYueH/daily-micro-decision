@@ -36,6 +36,7 @@
 ```bash
 python3 reply.py --reply "1A"      # 处理回执
 python3 reply.py --scan            # 扫描待办动作
+python3 reply.py --selftest        # 自检：分派/红线/解析回归（exit 0 = 通过）
 ```
 
 配合 cron 的完整系统（建议）：

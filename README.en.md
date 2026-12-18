@@ -35,6 +35,7 @@ Supported reply formats: `1A`, `2B`, `#1=A`, bare `A`, `N done` (done outside th
 ```bash
 python3 reply.py --reply "1A"      # process a reply
 python3 reply.py --scan            # scan pending actions
+python3 reply.py --selftest        # self-check: routing / red lines / parsing (exit 0 = ok)
 ```
 
 Full cron setup (recommended):
