@@ -161,7 +161,7 @@ def determine_action(card: dict, choice: str) -> tuple[str, str]:
         return ("draft_for_review", f"AI 起草 → 用户审")
 
     elif choice == "B":
-        return ("confirm_ack", f"用户自己动手 → 已记入 gbrain take：{title}")
+        return ("confirm_ack", f"用户自己动手 → 已记入决策记录：{title}")
 
     else:  # C
         return ("skip_and_record", f"已跳过 → 写入 pending.json，本周不再推：{title}")
