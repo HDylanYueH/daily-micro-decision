@@ -262,12 +262,69 @@ def process_reply(reply_text: str) -> str:
     return response
 
 
+def selftest():
+    """Self-check for the action mapper and the reply parsers (regression guard).
+    Usage: python3 reply.py --selftest"""
+    T = "测试标题"
+    card = lambda cat, title=T: {"n": 1, "title": title, "category": cat, "ai_prob": "60%"}
+
+    # A: routed by category; only 投资/日常 name the card (they must).
+    a_cases = [
+        ("求职", "draft_for_review", False), ("关系", "draft_for_review", False),
+        ("业务", "checklist_or_draft", False), ("内容", "draft_for_review", False),
+        ("学习", "deliver_summary", False), ("投资", "remind_only", True),
+        ("日常", "confirm_ack", True), ("其他", "draft_for_review", False),
+    ]
+    for cat, want_key, want_title in a_cases:
+        key, msg = determine_action(card(cat), "A")
+        if key != want_key:
+            print(f"FAIL A/{cat}: got {key!r}, want {want_key!r}"); return 1
+        if (T in msg) != want_title:
+            print(f"FAIL A/{cat}: title {'present' if T in msg else 'absent'}, want {'present' if want_title else 'absent'}"); return 1
+
+    # B / C always name the card; the copy is pinned exactly (regression + no leak).
+    for choice, want_key, want_msg in (
+        ("B", "confirm_ack", f"用户自己动手 → 已记入决策记录：{T}"),
+        ("C", "skip_and_record", f"已跳过 → 写入 pending.json，本周不再推：{T}"),
+    ):
+        key, msg = determine_action(card("工作"), choice)
+        if key != want_key:
+            print(f"FAIL {choice}: got {key!r}, want {want_key!r}"); return 1
+        if msg != want_msg:
+            print(f"FAIL {choice}: got {msg!r}, want {want_msg!r}"); return 1
+
+    # Red line: a payment-ish title must never become an auto-action.
+    key, msg = determine_action(card("工作", "给供应商付款 500 元"), "B")
+    if key != "draft_only" or "不代付" not in msg:
+        print(f"FAIL red line: got ({key!r}, {msg!r})"); return 1
+
+    # Reply parsers.
+    for text, want in (("1A", ("1", "A")), ("#2 = b", ("2", "B")),
+                       ("3C", ("3", "C")), ("#12 = C", ("12", "C"))):
+        m = REPLY_RX.match(text)
+        if not m or (m.group(1), m.group(2).upper()) != want:
+            print(f"FAIL REPLY_RX {text!r}"); return 1
+    for text, want in (("A", "A"), ("b", "B"), (" C ", "C")):
+        m = SIMPLE_RX.match(text)
+        if not m or m.group(1).upper() != want:
+            print(f"FAIL SIMPLE_RX {text!r}"); return 1
+    for text in ("1已完成", "2 done", "3 finished", "4 结项"):
+        if not DONE_RX.match(text):
+            print(f"FAIL DONE_RX {text!r}"); return 1
+
+    print(f"selftest OK ({len(a_cases) * 2 + 2 * 2 + 1 + 4 + 3 + 4} checks)")
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="Micro-decision reply handler")
     parser.add_argument("--reply", type=str, help="Reply text to process (e.g., '1A', '2B')")
     parser.add_argument("--scan", action="store_true", help="Scan for pending actions (future)")
+    parser.add_argument("--selftest", action="store_true", help="Run the built-in self-check and exit")
     args = parser.parse_args()
 
+    if args.selftest:
+        sys.exit(selftest())
     if args.reply:
         result = process_reply(args.reply)
         print(result)
